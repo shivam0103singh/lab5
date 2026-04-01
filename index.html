@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Talk to MariaDB</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0a0e1a;
+      color: #e2e8f0;
+      font-family: 'Courier New', monospace;
+      min-height: 100vh;
+      padding: 40px 20px;
+      background-image:
+        linear-gradient(rgba(0,255,136,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,255,136,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    .container { max-width: 860px; margin: 0 auto; }
+
+    /* Header */
+    .badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(0,255,136,0.08);
+      border: 1px solid rgba(0,255,136,0.2);
+      border-radius: 6px; padding: 6px 16px;
+      font-size: 11px; color: #00ff88;
+      letter-spacing: 3px; text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+    .dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: #00ff88;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    h1 {
+      font-size: 36px; font-weight: 900;
+      color: #fff; letter-spacing: -1px;
+      text-shadow: 0 0 40px rgba(0,255,136,0.3);
+      margin-bottom: 8px;
+    }
+    h1 span { color: #00ff88; }
+    .subtitle { color: #64748b; font-size: 14px; margin-bottom: 36px; }
+
+    /* Input box */
+    .input-card {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px; padding: 20px; margin-bottom: 20px;
+    }
+    .input-row { display: flex; gap: 10px; margin-bottom: 14px; }
+    .input-wrap { flex: 1; position: relative; }
+    .arrow {
+      position: absolute; left: 14px; top: 50%;
+      transform: translateY(-50%);
+      color: #00ff88; font-size: 18px; pointer-events: none;
+    }
+    input {
+      width: 100%; background: rgba(0,0,0,0.4);
+      border: 1px solid rgba(0,255,136,0.2);
+      border-radius: 8px; color: #e2e8f0;
+      padding: 12px 14px 12px 36px;
+      font-size: 14px; font-family: inherit; outline: none;
+      transition: border-color 0.2s;
+    }
+    input:focus { border-color: rgba(0,255,136,0.6); }
+    input::placeholder { color: #334155; }
+
+    button#runBtn {
+      background: #00ff88; color: #0a0e1a;
+      border: none; border-radius: 8px;
+      padding: 12px 28px; cursor: pointer;
+      font-weight: 700; font-size: 13px;
+      font-family: inherit; letter-spacing: 1px;
+      transition: opacity 0.2s;
+    }
+    button#runBtn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .suggestions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 20px; padding: 4px 12px;
+      font-size: 11px; color: #94a3b8;
+      cursor: pointer; font-family: inherit;
+      transition: all 0.15s;
+    }
+    .chip:hover { border-color: rgba(0,255,136,0.3); color: #00ff88; }
+
+    /* Result cards */
+    .card {
+      border-radius: 10px; padding: 18px; margin-bottom: 16px;
+    }
+    .card-label {
+      font-size: 11px; letter-spacing: 2px;
+      text-transform: uppercase; margin-bottom: 10px;
+    }
+    .summary-card {
+      background: rgba(0,255,136,0.04);
+      border: 1px solid rgba(0,255,136,0.15);
+    }
+    .summary-card .card-label { color: #00ff88; }
+    .summary-card p { color: #cbd5e1; font-size: 14px; line-height: 1.7; }
+
+    .sql-card {
+      background: rgba(0,0,0,0.4);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .sql-card .card-label {
+      color: #64748b;
+      display: flex; justify-content: space-between;
+    }
+    .sql-card .row-count { color: #00ff88; }
+    pre {
+      background: rgba(0,0,0,0.3);
+      border: 1px solid rgba(0,255,136,0.1);
+      border-radius: 6px; padding: 12px;
+      color: #a5f3c0; font-size: 13px;
+      overflow-x: auto; white-space: pre-wrap; word-break: break-all;
+      font-family: inherit;
+    }
+
+    .table-card {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .table-card .card-label { color: #64748b; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    thead tr { background: rgba(0,255,136,0.05); }
+    th {
+      padding: 10px 16px; text-align: left;
+      font-size: 11px; color: #00ff88;
+      letter-spacing: 1px; text-transform: uppercase;
+      border-bottom: 1px solid rgba(0,255,136,0.1);
+    }
+    td {
+      padding: 10px 16px; font-size: 13px; color: #cbd5e1;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+    tr:hover td { background: rgba(0,255,136,0.03); }
+
+    .error-card {
+      background: rgba(239,68,68,0.1);
+      border: 1px solid rgba(239,68,68,0.3);
+      border-radius: 10px; padding: 14px 18px;
+      color: #f87171; font-size: 14px; margin-bottom: 16px;
+    }
+    .loading {
+      background: rgba(0,255,136,0.04);
+      border: 1px solid rgba(0,255,136,0.15);
+      border-radius: 10px; padding: 20px;
+      text-align: center; margin-bottom: 16px;
+    }
+    .loading p { color: #00ff88; font-size: 13px; letter-spacing: 2px; }
+    .loading small { color: #475569; font-size: 12px; }
+
+    #results { display: none; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <div style="text-align:center; margin-bottom:36px;">
+    <div class="badge"><span class="dot"></span> MariaDB Connected · analytics.sales</div>
+    <h1>NL<span>→</span>SQL</h1>
+    <p class="subtitle">Ask your database anything in plain English</p>
+  </div>
+
+  <!-- Input -->
+  <div class="input-card">
+    <div class="input-row">
+      <div class="input-wrap">
+        <span class="arrow">›</span>
+        <input type="text" id="queryInput" placeholder="e.g. Show me all sales from India..." />
+      </div>
+      <button id="runBtn" onclick="runQuery()">RUN</button>
+    </div>
+    <div class="suggestions">
+      <button class="chip" onclick="use('Show me all sales from India')">Show me all sales from India</button>
+      <button class="chip" onclick="use('Total revenue by country')">Total revenue by country</button>
+      <button class="chip" onclick="use('Which product has highest revenue')">Highest revenue product</button>
+      <button class="chip" onclick="use('Show all sales from Nigeria')">Sales from Nigeria</button>
+      <button class="chip" onclick="use('Top 3 most expensive products')">Top 3 products</button>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div id="loading" style="display:none;" class="loading">
+    <p>PROCESSING QUERY...</p>
+    <small>Converting to SQL · Executing · Summarizing</small>
+  </div>
+
+  <!-- Error -->
+  <div id="error" class="error-card" style="display:none;"></div>
+
+  <!-- Results -->
+  <div id="results">
+    <div class="card summary-card">
+      <div class="card-label">◆ AI Summary</div>
+      <p id="summary"></p>
+    </div>
+    <div class="card sql-card">
+      <div class="card-label">
+        <span>⌘ Generated SQL</span>
+        <span class="row-count" id="rowCount"></span>
+      </div>
+      <pre id="sqlOutput"></pre>
+    </div>
+    <div class="card table-card">
+      <div class="card-label">▤ Query Results</div>
+      <div class="table-wrap">
+        <table>
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const input = document.getElementById('queryInput');
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') runQuery(); });
+
+  function use(text) {
+    input.value = text;
+    input.focus();
+  }
+
+  async function runQuery() {
+    const query = input.value.trim();
+    if (!query) return;
+
+    document.getElementById('error').style.display = 'none';
+    document.getElementById('results').style.display = 'none';
+    document.getElementById('loading').style.display = 'block';
+    document.getElementById('runBtn').disabled = true;
+
+    try {
+      const res = await fetch('http://127.0.0.1:5000/api/query', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query })
+      });
+
+      const data = await res.json();
+
+      if (data.error) throw new Error(data.error);
+
+      // Summary
+      document.getElementById('summary').textContent = data.summary;
+
+      // SQL
+      document.getElementById('sqlOutput').textContent = data.sql;
+      document.getElementById('rowCount').textContent =
+        data.row_count + ' row' + (data.row_count !== 1 ? 's' : '');
+
+      // Table
+      const cols = data.results.length > 0 ? Object.keys(data.results[0]) : [];
+      document.getElementById('tableHead').innerHTML =
+        '<tr>' + cols.map(c => `<th>${c}</th>`).join('') + '</tr>';
+      document.getElementById('tableBody').innerHTML =
+        data.results.map(row =>
+          '<tr>' + cols.map(c => `<td>${row[c] ?? ''}</td>`).join('') + '</tr>'
+        ).join('');
+
+      document.getElementById('results').style.display = 'block';
+
+    } catch (err) {
+      document.getElementById('error').textContent = '⚠ ' + err.message;
+      document.getElementById('error').style.display = 'block';
+    } finally {
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('runBtn').disabled = false;
+    }
+  }
+</script>
+</body>
+</html>
